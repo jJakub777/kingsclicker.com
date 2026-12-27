@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kings Clicker</title>
+<meta name="claude:search" content="Ein deutsches 3D-Klickerspiel: Man klickt einen Zwerg, macht ihn zum König, baut eine Burgbasis und läuft in Kämpfen mit Waffen gegen Gegnerwellen. Mit Shop und wählbarer Schwierigkeit.">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#1b0f26;color:#f7ecd0;font:500 16px "Alegreya Sans",sans-serif}
+main{max-width:640px;margin:auto;padding:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1,h2{font-family:"Grenze Gotisch",serif;margin:4px 0;color:#ffcf5a}
+#money{font:800 40px "Grenze Gotisch",serif;text-align:center;color:#ffcf5a}#info{text-align:center}
+#stage{position:relative;height:340px;margin:8px 0;border:3px solid #c9952f;border-radius:160px 160px 8px 8px;overflow:hidden;touch-action:none;cursor:pointer}
+#stage.fight{position:fixed;inset:0;margin:0;border:0;border-radius:0;z-index:5;height:100%}
+canvas{display:block}
+button,select{font:800 15px "Alegreya Sans",sans-serif;border:0;border-bottom:4px solid #8d5f12;border-radius:6px;padding:8px 12px;background:#f0b83c;color:#2a1605;cursor:pointer}
+button:disabled{filter:grayscale(1);opacity:.45}
+nav{display:flex;gap:4px;margin:8px 0}nav button{flex:1;background:#3d2456;color:#f7ecd0;border-color:#24133a}nav .on{background:#a8243f;border-color:#601023}
+.row{display:flex;align-items:center;gap:10px;background:#2e1b42;border-left:5px solid var(--c,#c9952f);border-radius:6px;padding:8px;margin:6px 0}
+.row div{flex:1}.row small{display:block;opacity:.8}
+#hud{position:absolute;inset:0;pointer-events:none;display:none;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px calc(env(safe-area-inset-bottom,0px) + 8px)}
+.fight #hud{display:flex;flex-direction:column;justify-content:space-between}
+#hud button,#joy{pointer-events:auto}
+#stat{background:#1b0f26cc;padding:8px;border-radius:8px}meter{width:100%;height:16px}
+#low{display:flex;align-items:flex-end;gap:8px}
+#joy{width:120px;height:120px;flex:none;border-radius:50%;background:#1b0f2699;border:3px solid #f0b83c;position:relative;touch-action:none}
+#knob{position:absolute;width:46px;height:46px;left:34px;top:34px;border-radius:50%;background:#f0b83c}
+#guns{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;flex:1;max-height:40vh;overflow:auto}
+</style></head><body><main>
+<header><h1>Kings Clicker</h1><label>Schwierigkeit <select id="diff"><option value="0">Leicht</option><option value="1">Normal</option><option value="2">Schwer</option><option value="3">Albtraum</option></select></label></header>
+<div id="money"></div><div id="info"></div>
+<div id="stage" tabindex="0" aria-label="3D-Ansicht. Als König: klicken oder Enter für Geld">
+<div id="hud"><div id="stat"></div><div id="low"><div id="joy"><div id="knob"></div></div><div id="guns"></div></div></div></div>
+<nav id="nav"></nav><div id="view"></div><p id="msg" aria-live="polite"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),rows=s=>s.split(";").map(r=>r.split(","));
+const D=[{e:.7,p:.8,r:.8},{e:1.2,p:1,r:1},{e:2,p:1.3,r:1.6},{e:3.2,p:1.7,r:2.5}];
+const names="Kleiner Zwerg,Frecher Zwerg,Zwergenhäuptling,Knappe,Ritter,Baron,Fürst,Herzog,König,Großkönig,Kaiser,Retter der Menschheit".split(",");
+// Name, Preis pro 10, Farbe
+const M=rows("Holz,150,#9b6a3c;Stroh,100,#d9c25a;Lehm,250,#b5754b;Stein,400,#8c8c94;Ziegel,700,#b4492f;Eisen,1200,#6f7b86;Glas,2000,#9ad6e0;Marmor,4000,#e8e4dc;Stahl,7000,#9fb0c4;Silber,12000,#cfd6de;Gold,25000,#f3c13a;Kristall,60000,#b47cff");
+// Name, Preis, Schaden, Abklingzeit, Reichweite, Flächenradius, Farbe
+const W=rows("Schleuder,300,12,.8,9,0,#aaaaaa;Dolch,600,22,.6,3,0,#dddddd;Speer,1500,35,1,6,0,#c9a06a;Bogen,3500,40,.7,13,0,#8fd16a;Axt,7000,80,1.1,4,2,#d0d0e0;Armbrust,12000,110,1.2,15,0,#e0a040;Bombenschleuder,22000,120,2,10,3,#333333;Granaten,35000,180,2.5,9,4,#3f7a3a;Feuerstab,60000,200,1.2,13,2.5,#ff6a1f;Katapult,100000,400,3,18,4,#777777;Blitzstab,170000,350,1,15,2,#7fdcff;Balliste,280000,900,2.5,22,1,#c08040;Kanone,500000,1400,3,20,5,#222222;Drachenschwert,1500000,2500,1.5,8,6,#ff2e63");
+// Name, Preis, Effekt (g Geld/s, k Klick, a Rüstung, d Schaden %, h Heilung/s, s Mitkämpfer-Schaden), Wert, Farbe, Text
+const H=rows("Bodyguard,2000,a,2,#35476b,weniger Schaden;Baumeister,1500,g,8,#c98a2e,+8 Geld/s;Königin,30000,g,120,#d94f9a,+120 Geld/s;Bauer,500,g,2,#6f8f3a,+2 Geld/s;Hofnarr,1200,k,3,#e0462f,+3 pro Klick;Händler,8000,g,35,#2f8f83,+35 Geld/s;Heilerin,6000,h,2,#f0f0f0,heilt 2/s im Kampf;Bogenschütze,5000,s,6,#4e7d2c,kämpft mit;Schmied,10000,d,8,#444444,+8 % Waffenschaden;Ritter,20000,s,30,#b8c4d6,kämpft mit;Schatzmeister,90000,g,400,#7a3fa0,+400 Geld/s;Zauberer,120000,s,150,#3b3bd6,kämpft mit;Prinzessin,250000,k,200,#ff9ec4,+200 pro Klick");
+// Name, Preis, Materialien (Index:Menge)
+const B=rows("Treppe,200,0:20;Mauer,600,3:20 2:10;Haus,900,0:20 1:30;Turm,4000,3:40 4:20;Schmiede,9000,5:30 4:20;Tor,15000,5:40 0:40;Kirche,40000,6:30 7:20;Kleine Burg,80000,3:80 8:20;Burg,300000,8:60 9:20 3:100;Palast,2000000,10:60 11:30 7:80");
+const fresh={g:0,king:0,click:0,inc:0,m:{},w:{},h:{},base:[],size:10,lvl:1,wins:0,diff:1,pos:{}};
+let S={...fresh},tab="König",shop="Waffen",F=null;
+try{S={...fresh,...JSON.parse(localStorage.getItem("kc2"))}}catch(e){}
+const save=()=>{try{localStorage.setItem("kc2",JSON.stringify(S))}catch(e){}},say=t=>$("msg").textContent=t;
+const sum=t=>H.reduce((a,h,i)=>a+(h[2]==t?h[3]*(S.h[i]||0):0),0);
+const per=()=>Math.round((1+S.click)*(1+S.king*.5))+sum("k");
+const pps=()=>S.inc*2+sum("g")+S.base.reduce((a,i)=>a+Math.ceil(B[i][1]/400),0);
+const price=b=>Math.floor(b*D[S.diff].p),fmt=n=>Math.floor(n).toLocaleString("de-DE");
+const cKing=()=>price(250*2.7**S.king),cClick=()=>price(60*1.4**S.click),cInc=()=>price(120*1.35**S.inc),cHelp=i=>price(H[i][1]*1.6**(S.h[i]||0)),cSpace=()=>price(5000*3**(S.size/5-2)),cLvl=()=>price(2500*3**(S.lvl-1));
+
+// 3D
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;$("stage").prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,200);
+scene.background=new THREE.Color("#6fa8dc");scene.fog=new THREE.Fog("#6fa8dc",35,80);
+scene.add(new THREE.HemisphereLight(0xffffff,0x556644,.8));
+const sun=new THREE.DirectionalLight(0xfff0cc,.7);sun.position.set(8,18,10);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});scene.add(sun);
+const G={b:new THREE.BoxGeometry(1,1,1),c:new THREE.CylinderGeometry(.5,.5,1,16),k:new THREE.CylinderGeometry(0,.5,1,16),s:new THREE.SphereGeometry(.5,16,12),p:new THREE.CylinderGeometry(0,.71,1,4,1,false,Math.PI/4)},MT={};
+const mat=c=>MT[c]||(MT[c]=new THREE.MeshLambertMaterial({color:c}));
+function P(g,s,c,w,h,d,x=0,y=0,z=0){const m=new THREE.Mesh(G[s],mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m}
+const grp=(p,x=0,z=0)=>{const g=new THREE.Group();g.position.set(x,0,z);p.add(g);return g};
+let world=grp(scene),hero,angle=0,bounce=0,items=[],sel=null;
+function fig(p,color,size,crown,x,z){const g=grp(p,x,z);g.scale.setScalar(size);
+ P(g,"c","#3b2414",.22,.5,.22,-.18,.25);P(g,"c","#3b2414",.22,.5,.22,.18,.25);
+ P(g,"k",color,1.1,1.7,.9,0,1.15);P(g,"s","#f1c09a",.7,.7,.7,0,1.75);
+ P(g,"s","#222222",.09,.09,.09,-.13,1.82,.33);P(g,"s","#222222",.09,.09,.09,.13,1.82,.33);
+ for(const s of[-1,1])P(g,"c",color,.2,.8,.2,s*.5,1.1).rotation.z=s*.5;
+ const beard=P(g,"k",size<1?"#a5541f":"#e8e8e8",.55,.6,.3,0,1.35,.28);beard.rotation.x=Math.PI;
+ if(crown){P(g,"c","#f3c13a",.55,.2,.55,0,2.13);for(let i=0;i<6;i++)P(g,"k","#f3c13a",.13,.3,.13,Math.cos(i*1.05)*.22,2.36,Math.sin(i*1.05)*.22)}
+ else P(g,"k",color,.75,.8,.75,0,2.4);return g}
+function tower(g,x,z,h,r,c,roof){P(g,"c",c,r,h,r,x,h/2,z);P(g,"k",roof,r*1.35,r,r*1.35,x,h+r/2,z)}
+function house(g,w,h,c,roof){P(g,"b",c,w,h,w,0,h/2);P(g,"p",roof,w*1.1,w*.6,w*1.1,0,h+w*.3);P(g,"b","#3b2414",w*.2,h*.5,.1,0,h*.25,w/2)}
+function building(g,i){const castle=(s,c,roof)=>{P(g,"b",c,1.6*s,1.3*s,1.6*s,0,.65*s);for(const x of[-1,1])for(const z of[-1,1])tower(g,x*.9*s,z*.9*s,2*s,.6*s,c,roof);tower(g,0,0,2.7*s,.8*s,c,roof)};
+ [()=>{for(let j=0;j<6;j++)P(g,"b","#9b6a3c",1.4,.25*(j+1),.3,0,.125*(j+1),.9-j*.3)},
+ ()=>{P(g,"b","#8c8c94",2.6,1,.5,0,.5);for(let j=-2;j<3;j+=1)P(g,"b","#a5a5ad",.3,.35,.5,j*.55,1.17)},
+ ()=>house(g,1.6,1.1,"#e3d3ac","#c9a23a"),
+ ()=>tower(g,0,0,3.2,1.1,"#9a9aa2","#a8243f"),
+ ()=>{house(g,1.7,1,"#6f6a66","#33333b");P(g,"c","#b4492f",.35,2.2,.35,.55,1.1,-.4)},
+ ()=>{tower(g,-.9,0,2.2,.7,"#8c8c94","#35476b");tower(g,.9,0,2.2,.7,"#8c8c94","#35476b");P(g,"b","#5a371c",1.2,1.5,.3,0,.75)},
+ ()=>{house(g,1.5,1.7,"#e8e4dc","#35476b");tower(g,0,-.9,3.3,.6,"#e8e4dc","#35476b")},
+ ()=>castle(.8,"#a5a5ad","#35476b"),()=>castle(1.05,"#c3b8a6","#a8243f"),()=>castle(1.15,"#f4ecd8","#f3c13a")][i]()}
+const ground=(c,s)=>P(world,"b",c,s,1,s,0,-.5);
+function tree(x,z){P(world,"c","#6b4423",.4,1.4,.4,x,.7,z);P(world,"k","#2f6b35",1.8,2.6,1.8,x,2.4,z)}
+const slot=i=>[(i%5-2)*3.4,(Math.floor(i/5)-(Math.ceil(S.size/5)-1)/2)*3.4];
+const reset=()=>{scene.remove(world);world=grp(scene);items=[]};
+function isle(z,c){P(world,"c","#e3cf8e",46,1,46,0,-.6,z);P(world,"c",c,41,1,41,0,-.45,z)}
+const sea=()=>P(world,"b","#2d78b5",300,.2,300,0,-1,-40);
+function weapon(g,i){const c=W[i][6];P(g,"b","#6b4423",1.1,.3,1.3,0,.3);for(const x of[-.6,.6])P(g,"c","#2b1a0e",.6,.2,.6,x,.3).rotation.z=1.57;
+ P(g,"b","#9b6a3c",.2,.9,.2,0,.8);const t=P(g,"c",c,.35,1.5,.35,0,1.3,.2);t.rotation.x=1.35;P(g,"s",c,.5,.5,.5,0,1.45,.95)}
+// Alles, was dir gehört: Gebäude, Menschen (bis 3 je Art) und Waffen
+function place(kinds,dz=0,T=S){const add=(k,name,x,z,make)=>{const p=T.pos[k]||[x,z,0],g=grp(world,p[0],p[1]+dz);g.rotation.y=p[2];make(g);items.push({k,name,g,type:k[0],i:+k.slice(1).split(".")[0]})};
+ if(kinds.includes("b"))T.base.forEach((b,n)=>add("b"+b+"."+n,B[b][0],...slot(n),g=>building(g,b)));
+ let n=0;H.forEach((h,i)=>{for(let j=0;j<Math.min(3,T.h[i]||0);j++,n++)add("h"+i+"."+j,h[0],(n%10-4.5)*1.6,11+Math.floor(n/10)*1.5,g=>fig(g,h[4],.65,i==2||i==12,0,0))});
+ Object.keys(T.w).forEach((i,m)=>add("w"+i,W[i][0],(m%7-3)*2.4,-11-Math.floor(m/7)*2.4,g=>weapon(g,i)))}
+function build3d(){reset();sea();
+ if(tab=="Basis"){isle(0,"#5d9c46");place("b");for(let i=0;i<16;i++)tree(Math.cos(i*.39)*19.5,Math.sin(i*.39)*19.5);
+  const o=items.find(o=>o.k==sel);if(o)P(o.g,"c","#ffe14d",3.4,.08,3.4,0,.05)}
+ else{isle(0,"#4f7d3d");P(world,"c","#8c8c94",5,.4,5,0,.2);
+  hero=fig(world,S.king<3?"#6b8f3a":S.king<8?"#35476b":"#a8243f",.65+S.king*.12,S.king>2,0,0);hero.position.y=.4;
+  if(S.king>=8)for(const s of[-1,1])tower(world,s*4.5,-3,4,1.2,"#a5a5ad","#a8243f");
+  for(let i=0;i<14;i++)tree((i-7)*2.3,-8-(i%3)*2)}}
+
+// Kampf
+const key={},joy={x:0,y:0};
+function start(arena,foe){
+ F={foe,et:[],arena,wave:0,en:[],shots:[],cd:{},shoot:[],sail:arena};
+ F.max=F.hp=100+S.base.length*20+S.king*15;
+ $("stage").className="fight";size();
+ if(!arena)return battle();
+ reset();sea();isle(0,"#4f7d3d");place("bhw");isle(-90,"#c2a066");tower(world,0,-90,6,3,"#5b2a86","#111111");
+ const g=F.me=grp(world,0,-27);P(g,"b","#6b4423",2.6,1,5,0,0);P(g,"p","#6b4423",2.6,1.6,1,0,0,-3).rotation.x=-1.57;P(g,"c","#3b2414",.25,5,.25,0,2.5);P(g,"b","#f4ecd8",3,2.4,.1,0,3.4,.2);P(g,"b","#a8243f",1,.6,.12,.5,5.2);fig(g,"#a8243f",.7,1,0,1.5).position.y=.5;
+ $("guns").innerHTML=`<button data-gun="quit">Umkehren</button>`}
+function battle(){const a=F.arena;F.sail=false;reset();sea();isle(0,a?"#c2a066":"#4f7d3d");
+ const f=F.foe;
+ if(a){if(f){place("bhw",0,f);F.et=items.filter(o=>o.type=="w").map(o=>({g:o.g,i:o.i,t:2}));items=[]}
+  else[[-9,-6,3],[9,-6,3],[0,-12,7],[-7,3,4],[8,4,2]].forEach(([x,z,b])=>building(grp(world,x,z),b));
+  place("hw",0,{...S,pos:{}});items.forEach(o=>o.type=="w"&&(o.g.position.z=13))}
+ else place("bhw");
+ F.me=fig(world,"#a8243f",.65+S.king*.05,1,0,a?16:3);
+ for(const o of items){if(o.type=="w"){const w=W[o.i];F.shoot.push({g:o.g,range:+w[4]+3,cd:w[3]*2,dmg:w[2]*.5,r:+w[5],c:w[6],t:1})}
+  const h=H[o.i];if(o.type=="h"&&h[2]=="s")F.shoot.push({g:o.g,range:14,cd:1,dmg:h[3]*S.h[o.i]/Math.min(3,S.h[o.i]),r:0,c:h[4],t:1,follow:a})}
+ $("guns").innerHTML=Object.keys(S.w).map(i=>`<button data-gun="${i}"></button>`).join("")+`<button data-gun="quit">Aufgeben</button>`;
+ wave()}
+function wave(){F.wave++;const d=D[S.diff].e*(F.arena?2:1),grow=F.foe?Math.min(6,.4+F.foe.lvl*.2+F.foe.king*.08+F.foe.wins*.03):1+S.wins*.15,boss=F.wave==4,n=boss?1:Math.round((3+F.wave*3)*(1+S.diff*.25));
+ for(let i=0;i<n;i++){const a=Math.random()*6.28,hp=(boss?600:35+F.wave*10)*d*grow;
+  F.en.push({g:fig(world,boss?"#111111":F.arena?"#5b2a86":"#46552f",boss?2.2:.75,boss,Math.cos(a)*18,Math.sin(a)*18),hp,max:hp,dmg:(boss?30:8)*D[S.diff].e*(1+S.wins*.08),v:boss?2:2.4+S.diff*.4+Math.random(),boss,t:0})}}
+function hurt(e,n){e.hp-=n;if(e.hp<=0&&F.en.includes(e)){world.remove(e.g);F.en.splice(F.en.indexOf(e),1)}}
+const dist=(a,b)=>Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z);
+const nearest=o=>F.en.reduce((a,e)=>!a||dist(o,e.g)<dist(o,a.g)?e:a,null);
+function shot(o,e,dmg,r,c){F.shots.push({m:P(world,"s",c,.45,.45,.45,o.position.x,1.4,o.position.z),e,dmg:dmg*(1+sum("d")/100),r})}
+function fire(i){if(!F||F.sail||F.cd[i]>0)return;const w=W[i],e=nearest(F.me);if(!e||dist(F.me,e.g)>+w[4])return;
+ F.cd[i]=+w[3];shot(F.me,e,+w[2],+w[5],w[6]);F.me.rotation.y=Math.atan2(e.g.position.x-F.me.position.x,e.g.position.z-F.me.position.z)}
+function end(win,quit){const prize=win?Math.round((F.arena?12000:2000)*D[S.diff].r*(1+S.wins*.25)):0;
+ S.g+=prize;if(win)S.wins++;F=null;$("stage").className="";draw();size();
+ say(quit?"Kampf abgebrochen.":win?`Sieg! Du bekommst ${fmt(prize)} Geld.`:"Besiegt! Lauf weg, während Waffen laden, und hol dir bessere Waffen, Gebäude und Bodyguards.")}
+function fight(dt){const me=F.me.position;
+ let x=joy.x+(key.d||key.arrowright?1:0)-(key.a||key.arrowleft?1:0),z=joy.y+(key.s||key.arrowdown?1:0)-(key.w||key.arrowup?1:0);
+
+ if(F.sail){const p=F.me.position,l=Math.max(1,Math.hypot(x,z));p.x=Math.max(-35,Math.min(35,p.x+x/l*10*dt));p.z=Math.min(-27,p.z+z/l*10*dt);if(l>0&&(x||z))F.me.rotation.y=Math.atan2(-x,-z);
+  cam.position.set(p.x,12,p.z+15);cam.lookAt(p.x,0,p.z-5);const d=Math.hypot(p.x,p.z+90);
+  $("stat").textContent=`Segle nach oben zur Feindinsel: noch ${Math.max(0,Math.round(d-25))} m`;if(d<26)battle();return}
+ const l=Math.hypot(x,z);if(l>.1){x/=Math.max(1,l);z/=Math.max(1,l);me.x+=x*6*dt;me.z+=z*6*dt;const r=Math.hypot(me.x,me.z);if(r>19){me.x*=19/r;me.z*=19/r}F.me.rotation.y=Math.atan2(x,z);me.y=Math.abs(Math.sin(performance.now()/90))*.15}
+ for(const i in F.cd)F.cd[i]-=dt;
+ for(const e of F.en){const p=e.g.position,dx=me.x-p.x,dz=me.z-p.z,d=Math.hypot(dx,dz)||1;e.g.rotation.y=Math.atan2(dx,dz);e.t-=dt;
+  if(d>(e.boss?2.2:1.1)){p.x+=dx/d*e.v*dt;p.z+=dz/d*e.v*dt}else if(e.t<=0){e.t=1;F.hp-=Math.max(e.dmg*.25,e.dmg-sum("a"))}}
+ for(const t of F.et){t.t-=dt;const p=t.g.position;if(t.t<=0&&dist(t.g,F.me)<11){t.t=3;const dx=me.x-p.x,dz=me.z-p.z;t.g.rotation.y=Math.atan2(dx,dz);F.hp-=Math.max(2,(6+t.i*2)*D[S.diff].e-sum("a"))}}
+ for(const s of[...F.shots]){const p=s.m.position,t=s.e.g.position,dx=t.x-p.x,dz=t.z-p.z,d=Math.hypot(dx,dz);
+  if(d<.7){(s.r?F.en.filter(e=>dist(s.e.g,e.g)<=s.r):[s.e]).forEach(e=>hurt(e,s.dmg));world.remove(s.m);F.shots.splice(F.shots.indexOf(s),1)}
+  else{const step=Math.min(d,22*dt);p.x+=dx/d*step;p.z+=dz/d*step}}
+ F.shoot.forEach((a,n)=>{const p=a.g.position;if(a.follow){p.x+=(F.me.position.x+(n%5-2)*1.6-p.x)*dt*2;p.z+=(F.me.position.z+2-p.z)*dt*2}
+  a.t-=dt;const e=nearest(a.g);if(a.t<=0&&e&&dist(a.g,e.g)<=a.range){a.t=+a.cd;a.g.rotation.y=Math.atan2(e.g.position.x-p.x,e.g.position.z-p.z);shot(a.g,e,a.dmg,a.r,a.c)}});
+ F.hp=Math.min(F.max,F.hp+sum("h")*dt);
+ cam.position.set(me.x,13,me.z+12);cam.lookAt(me.x,0,me.z-1);
+ if(F.hp<=0)return end(false);
+ if(!F.en.length){if(F.wave==4)return end(true);wave()}
+ const boss=F.en.find(e=>e.boss);
+ $("stat").innerHTML=`Welle ${F.wave} von 4, noch ${F.en.length} Gegner<meter max="${F.max}" value="${F.hp}"></meter>${boss?`Boss<meter max="${boss.max}" value="${boss.hp}"></meter>`:""}`;
+ for(const b of $("guns").children){const i=b.dataset.gun;if(i!="quit"){const t=W[i][0]+(F.cd[i]>0?" "+Math.ceil(F.cd[i]):"");if(b.textContent!=t)b.textContent=t;b.style.opacity=F.cd[i]>0?.5:1}}}
+
+// Oberfläche
+const row=(c,title,text,label,act,cost,off)=>`<div class="row" style="--c:${c}"><div><b>${title}</b><small>${text}</small></div><button data-a="${act}" data-c="${cost||0}" data-o="${off?1:""}">${label||fmt(cost)+" Geld"}</button></div>`;
+const views={
+"König":()=>`<h2>${names[S.king]}</h2>`+(S.king<11?row("#ffcf5a","König wachsen lassen","Größer und stärker","","king",cKing()):"")+row("#a8243f","Stärkerer Klick",`Jetzt ${per()} pro Klick`,"","click",cClick())+row("#4f9d5d","Steuern","+2 Geld pro Sekunde","","inc",cInc()),
+Shop:()=>`<nav>${["Waffen","Menschen","Materialien"].map(n=>`<button data-a="shop:${n}" class="${n==shop?"on":""}">${n}</button>`).join("")}</nav>`+(
+ shop=="Waffen"?W.map((w,i)=>row(w[6],w[0],`${w[2]} Schaden, Reichweite ${w[4]}, lädt ${w[3]} s${+w[5]?", trifft mehrere":""}`,S.w[i]?"Gekauft":"","weapon:"+i,S.w[i]?0:price(w[1]),S.w[i])).join(""):
+ shop=="Menschen"?H.map((h,i)=>row(h[4],`${h[0]} (${S.h[i]||0})`,h[5],"","help:"+i,cHelp(i))).join(""):
+ M.map((m,i)=>row(m[2],`${m[0]}: ${S.m[i]||0}`,"10 Stück","","mat:"+i,price(m[1]))).join("")),
+Basis:()=>`<h2>Basis Level ${S.lvl}, ${S.base.length} von ${S.size} Plätzen</h2><p>Tippe ein Gebäude, einen Menschen oder eine Waffe an, dann auf die Stelle, wohin es soll. Ziehen dreht die Ansicht.</p>`+
+ row("#ffe14d",items.find(o=>o.k==sel)?.name||"Nichts ausgewählt","Ausgewähltes drehen oder loslassen",`Drehen`,"turn",0,!sel)+(sel?row("#ffe14d","Fertig","Auswahl aufheben","Loslassen","drop"):"")+
+ B.map((b,i)=>{const need=b[2].split(" ").map(x=>x.split(":"));return row("#c9952f",b[0],need.map(([m,n])=>`${M[m][0]} ${S.m[m]||0}/${n}`).join(", "),"","build:"+i,price(b[1]),S.base.length>=S.size||need.some(([m,n])=>(S.m[m]||0)<n))}).join("")+
+ row("#4f9d5d","Mehr Platz","+5 Plätze","","space",cSpace(),S.size>=30)+row("#7a3fa0",`Level ${S.lvl+1}`,`Ab ${S.lvl*3} Bauwerken. Belohnung: Waffe oder Material`,"","level",cLvl(),S.base.length<S.lvl*3),
+Kampf:()=>`<p>${S.wins} Siege. Lauf mit Joystick oder WASD, schieße mit den Waffenknöpfen (Tasten: Leertaste für alle). Jeder Sieg macht die Gegner stärker.</p>`+
+ row("#4f9d5d","Insel verteidigen","Bots greifen deine Basis an: 4 Wellen mit Boss","Kämpfen","fight:0",0,!Object.keys(S.w).length)+row("#a8243f","Mit dem Schiff angreifen","Feindinsel (simulierter Gegner), doppelt so stark, 6-fache Beute","Kämpfen","fight:1",0,!Object.keys(S.w).length)};
+function hud(){$("money").textContent=fmt(S.g)+" Geld";$("info").textContent=`${fmt(per())} pro Klick, ${fmt(pps())} pro Sekunde`;
+ document.querySelectorAll("#view [data-c]").forEach(b=>b.disabled=!!b.dataset.o||S.g<+b.dataset.c)}
+function draw(){$("nav").innerHTML=Object.keys(views).map(n=>`<button data-a="tab:${n}" class="${n==tab?"on":""}">${n}</button>`).join("");build3d();$("view").innerHTML=views[tab]();hud();save()}
+$("view").parentNode.addEventListener("click",ev=>{const el=ev.target.closest("[data-a]");if(!el)return;const[a,x]=el.dataset.a.split(":"),c=+el.dataset.c||0;if(a=="register"||a=="attack"||S.g<c)return;say("");S.g-=c;
+ if(a=="tab")tab=x;if(a=="shop")shop=x;if(a=="king")S.king++;if(a=="click")S.click++;if(a=="inc")S.inc++;
+ if(a=="weapon")S.w[x]=1;if(a=="help")S.h[x]=(S.h[x]||0)+1;if(a=="mat")S.m[x]=(S.m[x]||0)+10;
+ if(a=="build"){B[x][2].split(" ").forEach(n=>{const[m,q]=n.split(":");S.m[m]-=q});S.base.push(+x)}
+ if(a=="space")S.size+=5;
+ if(a=="drop")sel=null;
+ if(a=="turn"){const o=items.find(o=>o.k==sel);if(o)S.pos[sel]=[o.g.position.x,o.g.position.z,o.g.rotation.y+Math.PI/4]}
+ if(a=="level"){S.lvl++;const gift={2:7,3:6}[S.lvl];if(gift&&!S.w[gift]){S.w[gift]=1;say("Belohnung: "+W[gift][0])}else{M.slice(0,6).forEach((m,i)=>S.m[i]=(S.m[i]||0)+30);say("Belohnung: 30 von den ersten sechs Materialien")}}
+ draw();if(a=="fight")start(+x)});
+$("guns").onpointerdown=e=>{const i=e.target.dataset.gun;if(i=="quit")end(false,true);else if(i!=null)fire(i)};
+function tap(){if(F||tab=="Basis")return;S.g+=per();bounce=1;hud()}
+let drag=null,down=null;const st=$("stage"),ray=new THREE.Raycaster();
+function pick(e){const r=st.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+ const hit=ray.intersectObjects(items.map(o=>o.g),true)[0];
+ if(hit){const o=items.find(o=>{let m=hit.object;while(m&&m!=o.g)m=m.parent;return m});if(o.k!=sel){sel=o.k;return draw()}}
+ const p=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3()),o=items.find(o=>o.k==sel);
+ if(p&&o&&Math.hypot(p.x,p.z)<20){S.pos[sel]=[p.x,p.z,o.g.rotation.y];draw()}}
+st.addEventListener("pointerup",e=>{if(!F&&tab=="Basis"&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<8)pick(e);down=null});
+st.onpointerdown=e=>{if(F)return;drag=e.clientX;down={x:e.clientX,y:e.clientY};tap()};st.onpointermove=e=>{if(drag!=null&&tab=="Basis"){angle+=(e.clientX-drag)*.01;drag=e.clientX}};onpointerup=onpointercancel=()=>drag=null;
+const J=$("joy"),move=e=>{const r=J.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.max(1,Math.hypot(x,y));joy.x=x/l;joy.y=y/l;$("knob").style.transform=`translate(${joy.x*36}px,${joy.y*36}px)`};
+const stop=()=>{joy.x=joy.y=0;$("knob").style.transform=""};
+J.onpointerdown=e=>{J.setPointerCapture(e.pointerId);move(e)};J.onpointermove=e=>{if(J.hasPointerCapture(e.pointerId))move(e)};J.onpointerup=J.onpointercancel=stop;
+onkeydown=e=>{const k=e.key.toLowerCase();if(F){key[k]=1;if(k==" "||k.startsWith("arrow"))e.preventDefault();if(k==" ")Object.keys(S.w).forEach(fire)}else if(k=="enter"&&e.target==st)tap()};
+onkeyup=e=>key[e.key.toLowerCase()]=0;onblur=()=>{for(const k in key)key[k]=0;stop()};
+$("diff").value=S.diff;$("diff").onchange=e=>{S.diff=+e.target.value;if(F)end(false,true);draw()};
+function size(){const w=st.clientWidth,h=st.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+onresize=size;
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(F)fight(dt);else if(tab=="Basis"){const r=22+S.size*.25;cam.position.set(Math.sin(angle)*r,r*.7,Math.cos(angle)*r);cam.lookAt(0,0,0)}
+ else{cam.position.set(0,3.6,8.5);cam.lookAt(0,1.7,0);bounce=Math.max(0,bounce-dt*6);hero.scale.y=(.65+S.king*.12)*(1-bounce*.15);hero.rotation.y=Math.sin(t/900)*.25}
+ R.render(scene,cam);requestAnimationFrame(loop)}
+setInterval(()=>{if(!F){S.g+=pps();hud();save()}},1000);
+let db=null,uid=null,players={},net="Verbinde …",sent="",busy=false;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const num=(v,max)=>Math.max(0,Math.min(max,Math.floor(+v)||0));
+// Daten anderer Spieler nie ungeprüft übernehmen
+const clean=d=>({name:String(d.name||"?").slice(0,16),king:num(d.king,11),lvl:num(d.lvl,30)||1,wins:num(d.wins,99999),size:30,
+ base:(Array.isArray(d.base)?d.base:[]).filter(i=>Number.isInteger(i)&&B[i]).slice(0,30),
+ h:Object.fromEntries(H.map((_,i)=>[i,num(d.h&&d.h[i],3)])),
+ w:Object.fromEntries((Array.isArray(d.w)?d.w:[]).map(Number).filter(i=>Number.isInteger(i)&&W[i]).map(i=>[i,1])),
+ pos:Object.fromEntries(Object.entries(d.pos||{}).filter(([k,v])=>Array.isArray(v)&&v.length==3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<100)))});
+async function push(){if(!db||!uid||!S.name||busy)return;
+ const d={name:S.name,king:S.king,lvl:S.lvl,wins:S.wins,base:S.base,h:S.h,w:Object.keys(S.w).map(Number),pos:S.pos},j=JSON.stringify(d);if(j==sent)return;
+ busy=true;try{await db.doc("players/"+uid).set(d);sent=j}catch(e){say("Online-Speichern hat nicht geklappt. Du brauchst Schreibrechte für dieses Spiel.")}busy=false}
+views.Online=()=>{if(!db||!uid)return`<p>${net}</p>`;
+ const form=`<div class="row"><div><b>${S.name?"Dein Name: "+esc(S.name):"Konto erstellen"}</b><small>Andere Spieler sehen deinen Namen und deine Insel.</small></div></div><div class="row"><div><input id="uname" maxlength="16" placeholder="Benutzername" aria-label="Benutzername" style="width:100%;font:inherit;padding:8px"></div><button data-a="register">${S.name?"Ändern":"Erstellen"}</button></div>`;
+ if(!S.name)return form;
+ const list=Object.entries(players).filter(([id])=>id!=uid).map(([id,p])=>row("#a8243f",esc(p.name),`${names[p.king]}, Basis Level ${p.lvl}, ${p.wins} Siege`,"Angreifen","attack:"+id,0,!Object.keys(S.w).length)).join("");
+ return form+"<h2>Inseln anderer Spieler</h2>"+(list||"<p>Noch keine anderen Spieler. Teile das Spiel mit Freunden.</p>")};
+const refresh=()=>{if(tab=="Online"&&!F&&document.activeElement.id!="uname")$("view").innerHTML=views.Online()};
+$("view").addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;const[a,id]=el.dataset.a.split(":");
+ if(a=="register"){const n=$("uname").value.trim();if(n.length<3)return say("Mindestens 3 Zeichen.");
+  if(Object.entries(players).some(([i,p])=>i!=uid&&p.name.toLowerCase()==n.toLowerCase()))return say("Der Name ist schon vergeben.");
+  S.name=n;save();push();draw();say("Konto gespeichert.")}
+ if(a=="attack"&&players[id]&&Object.keys(S.w).length)start(true,players[id])});
+(async()=>{const fail=()=>{net="Online geht nur, wenn du bei Claude angemeldet bist und Zugriff auf das Spiel hast.";refresh()};
+ try{const u=await window.claude.use("user");db=await window.claude.use("db");uid=u&&await u.id();if(!db||!uid)return fail();
+  const own=await db.doc("players/"+uid).get();if(own.exists&&!S.name)S.name=clean(own.data()).name;
+  db.collection("players").limit(100).onSnapshot(q=>{players={};q.docs.forEach(d=>players[d.id]=clean(d.data()));refresh()},fail);
+  refresh();setInterval(()=>{if(!F)push()},15000)}catch(e){fail()}})();
+draw();size();requestAnimationFrame(loop);
+</script></body></html>
